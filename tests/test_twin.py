@@ -6,7 +6,7 @@ from fractions import Fraction
 
 from twin_privacy.benchmark import overlap_metrics, run_benchmark
 from twin_privacy.model import (
-    CAP, PRIOR, allowed, channel_metrics, diagnosis_probability, partition,
+    CAP, PRIOR, allowed, channel_metrics, diagnosis_probability, partition, train_demo,
     report_value, total, vulnerability, worlds,
 )
 from twin_privacy.session import Session
@@ -20,6 +20,9 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(len(self.rows), 16)
         self.assertEqual(total(self.rows), 1)
         self.assertEqual(diagnosis_probability(self.rows), Fraction(1, 2))
+        for world in self.rows:
+            self.assertEqual(world.profile.oxygen_feature, world.profile.variable_oxygen)
+            self.assertEqual(world.profile.vote, int(world.profile.oxygen_feature == world.profile.diagnosis))
 
     def test_separately_safe_outputs_can_exceed_limit_in_composition(self):
         metrics = overlap_metrics(self.rows)
@@ -58,10 +61,26 @@ class CompositionTests(unittest.TestCase):
             result["fixed"]["expected_exact_answers_fixed_order"],
         )
         self.assertLessEqual(result["adaptive"]["worst_guessing_gain"], float(CAP))
+        self.assertLessEqual(
+            result["adaptive"]["max_expected_guessing_gain"],
+            result["adaptive"]["worst_guessing_gain"],
+        )
         self.assertLessEqual(result["adaptive"]["max_conditional_error_minutes"], 30)
 
 
 class SessionTests(unittest.TestCase):
+    def test_running_app_receives_oxygen_only_in_the_detailed_report(self):
+        state = Session().state()
+        detailed = state["reports"]["recent-exact"]
+        rounded = state["reports"]["recent-rounded"]
+        self.assertEqual(state["audience"], "Half-marathon training app")
+        self.assertIn("obstructive sleep apnea", state["protected_fact"])
+        self.assertEqual(detailed["value"], f"6h 40m · {sum(train_demo().profile.oxygen_dips)} oxygen dips")
+        self.assertTrue(any("oximetry" in source for source in detailed["sources"]))
+        self.assertFalse(any("oximetry" in source for source in rounded["sources"]))
+        self.assertEqual(rounded["value"], "7h 00m")
+        self.assertEqual(len(state["awakenings"]), 14)
+
     def test_releases_are_gated_and_retries_reuse_receipt(self):
         session = Session()
         with self.assertRaises(PermissionError):

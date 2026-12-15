@@ -9,13 +9,14 @@ from fractions import Fraction
 from secrets import token_bytes
 
 from .model import (
-    CAP, MODEL_VERSION, PRIOR, QUESTIONS, REPORTS, SCENARIO, World, allowed,
+    BACKGROUND, CAP, MODEL_VERSION, PRIOR, QUESTIONS, REPORTS, SCENARIO, TRUTHFUL,
+    World, allowed,
     channel_metrics, diagnosis_probability, mean_absolute_error, report_label,
     report_value, train_demo, vulnerability, worlds,
 )
 
 CAPS = {str(float(value)): value for value in (Fraction(23, 20), CAP, Fraction(29, 20))}
-AUDIENCE = "Outside sleep reviewer"
+AUDIENCE = SCENARIO["recipient"]
 PRIOR_GAIN = max(PRIOR)
 GENESIS = "0" * 64
 
@@ -36,10 +37,10 @@ class Session:
     def __post_init__(self):
         self.rows = tuple(row for row in worlds() if row.model == self.example.model)
         self.add_receipt(
-            "Federated model published",
+            "Federated oxygen model published",
             "model",
             report_label("model-text", int(self.example.model)),
-            ("Wearable · nights 8–14", "Clinic record · synthetic diagnosis", "Federated cohort"),
+            ("Wearable oximetry · nights 8–14", "Home sleep test · clinic diagnosis", "Federated cohort"),
         )
 
     def add_receipt(self, title, action, rendered_answer, sources):
@@ -55,6 +56,13 @@ class Session:
             "worst_remaining_guessing_gain": str(vulnerability(self.rows) / PRIOR_GAIN),
             "previous": self.receipts[-1]["mac"] if self.receipts else GENESIS,
         }
+        if action == "model":
+            entry["training"] = {
+                "estimator": "one-feature logistic regression, quantized sign of one gradient step",
+                "participants": BACKGROUND + 1,
+                "truthful_release_probability": str(TRUTHFUL),
+                "pure_replacement_dp_likelihood_ratio": str(TRUTHFUL / (1 - TRUTHFUL)),
+            }
         self.receipts.append({"entry": entry, "mac": receipt_mac(self.key, entry)})
 
     def preview(self, key):
@@ -136,6 +144,7 @@ class Session:
         ] + [profile.recent + offset for offset in SCENARIO["current_week_offsets"]]
         return {
             "audience": AUDIENCE,
+            "protected_fact": SCENARIO["protected_fact"],
             "cap": float(self.cap),
             "current_gain": float(vulnerability(self.rows) / PRIOR_GAIN),
             "diagnosis_probability": float(diagnosis_probability(self.rows)),
@@ -144,12 +153,17 @@ class Session:
             "baseline_guess": float(PRIOR_GAIN),
             "diagnosis_recorded": profile.diagnosis,
             "nights": nights,
+            "awakenings": (
+                SCENARIO["previous_week_awakenings"]
+                + SCENARIO["current_week_awakenings"][profile.pattern]
+            ),
+            "oxygen_dips": SCENARIO["previous_week_oxygen_dips"] + profile.oxygen_dips,
             "questions": [
                 {"id": key, "label": labels[0], "question": labels[1],
                  "reports": [report for report in REPORTS if REPORTS[report].question == key]}
                 for key, labels in QUESTIONS.items()
             ] + [{"id": "model", "label": "Model-assisted answer",
-                  "question": "How does the shared model score the latest sleep data?",
+                  "question": "What would the shared model infer from the runner's recent oxygen pattern?",
                   "reports": ["model-score", "model-text"]}],
             "reports": {key: self.preview(key) for key in REPORTS},
             "receipts": self.receipts,

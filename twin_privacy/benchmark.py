@@ -34,7 +34,8 @@ def evaluate_policy(rows, cap, fixed=False):
         worst = max(worst, vulnerability(group))
         if vulnerability(group) > cap * max(PRIOR):
             raise AssertionError("A reachable disclosure exceeded the certified cap")
-        max_answers = 0
+        max_answers = Fraction(0)
+        max_expected_success = vulnerability(group)
         for question in remaining:
             options = [f"{question}-rounded"] if fixed else [f"{question}-exact", f"{question}-rounded"]
             choices = [
@@ -49,12 +50,13 @@ def evaluate_policy(rows, cap, fixed=False):
             children = partition(group, lambda world: report_value(world, key))
             other_questions = tuple(q for q in remaining if q != question)
             # If requests are adaptive, terminal positions depend on the choice at each node.
-            count = sum(
-                total(child) * (1 + visit(child, other_questions))
-                for child in children.values()
-            ) / total(group)
+            outcomes = [(total(child) / total(group), visit(child, other_questions))
+                        for child in children.values()]
+            count = sum(mass * (1 + answers) for mass, (answers, _) in outcomes)
+            success = sum(mass * success for mass, (_, success) in outcomes)
             max_answers = max(max_answers, count)
-        return max_answers
+            max_expected_success = max(max_expected_success, success)
+        return max_answers, max_expected_success
 
     def replay(group, remaining):
         """Average precision and error for the same fixed request order."""
@@ -75,15 +77,15 @@ def evaluate_policy(rows, cap, fixed=False):
     nodes = blocked = 0
     worst = max_error = Fraction(0)
     model_groups = partition(rows, lambda world: world.model).values()
-    expected_answers = sum(
-        total(group) * visit(group, tuple(QUESTIONS))
-        for group in model_groups
-    )
+    outcomes = [(total(group), visit(group, tuple(QUESTIONS))) for group in model_groups]
+    expected_answers = sum(mass * answers for mass, (answers, _) in outcomes)
+    expected_success = sum(mass * success for mass, (_, success) in outcomes)
     precision = [(total(group), replay(group, tuple(QUESTIONS))) for group in model_groups]
     return {
         "nodes_checked": nodes,
         "blocked_requests": blocked,
         "worst_guessing_gain": float(worst / max(PRIOR)),
+        "max_expected_guessing_gain": float(expected_success / max(PRIOR)),
         "max_conditional_error_minutes": float(max_error),
         "expected_distinct_answers": float(expected_answers),
         "expected_exact_answers_fixed_order": float(sum(mass * value[0] for mass, value in precision)),

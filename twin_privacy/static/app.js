@@ -43,9 +43,15 @@ function tableRow(label, values) {
 }
 
 function showRecords() {
-  const previous = tableRow("Previous", state.nights.slice(0, 7));
-  const recent = tableRow("Recent", state.nights.slice(7));
-  byId("sleep-records").replaceChildren(previous, recent);
+  const signals = [
+    ["Sleep (min)", state.nights],
+    ["Awakenings", state.awakenings],
+    ["Simulated oxygen dips", state.oxygen_dips],
+  ];
+  byId("sleep-records").replaceChildren(...signals.flatMap(([label, values]) => [
+    tableRow(`Previous · ${label}`, values.slice(0, 7)),
+    tableRow(`Recent · ${label}`, values.slice(7)),
+  ]));
 }
 
 function showHistory() {
@@ -158,7 +164,7 @@ async function update(action, payload) {
       byId("release-note").textContent = "";
     } else {
       reportId = payload.report;
-      byId("release-note").textContent = `Released ${state.reports[reportId].value}.`;
+      byId("release-note").textContent = `Released ${state.reports[reportId].value} to the running app.`;
     }
     byId("verify-result").textContent = "";
   } catch (error) {
@@ -183,7 +189,7 @@ async function verify() {
 
 function download() {
   if (!state) return;
-  const payload = JSON.stringify({scenario: "synthetic-sleep-twin", cap: state.cap, receipts: state.receipts}, null, 2);
+  const payload = JSON.stringify({scenario: "synthetic-runner-sleep-apnea", cap: state.cap, receipts: state.receipts}, null, 2);
   const url = URL.createObjectURL(new Blob([payload], {type: "application/json"}));
   const link = node("a");
   link.href = url;
@@ -197,13 +203,14 @@ async function loadBenchmark() {
   try {
     const result = await request("/api/benchmark");
     examples.replaceChildren(tableRow("None", ["1/2", "1/2", "1.00×"]));
-    for (const [label, key] of [["Shared model", "model"], ["Exact sleep report", "report"], ["Both releases", "joint"]]) {
+    for (const [label, key] of [["Shared model", "model"], ["Detailed recovery report", "report"], ["Both releases", "joint"]]) {
       const row = result.unguarded[key];
       examples.append(tableRow(label, [row.expected_guess_fraction, row.worst_guess_fraction, gain(row.expected_gain)]));
     }
 
     const metrics = [
-      ["Maximum guessing gain", "worst_guessing_gain", gain],
+      ["Maximum expected guessing gain", "max_expected_guessing_gain", gain],
+      ["Worst-case posterior gain", "worst_guessing_gain", gain],
       ["Expected distinct questions answered", "expected_distinct_answers", String],
       ["Expected exact answers, fixed request order", "expected_exact_answers_fixed_order", (value) => value.toFixed(2)],
       ["Largest conditional mean absolute error", "max_conditional_error_minutes", (value) => `${value} min`],

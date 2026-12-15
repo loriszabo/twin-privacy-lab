@@ -12,7 +12,7 @@
   <main>
     <header>
       <h1>Compositional Leakage in a Digital Health Twin</h1>
-      <p class="subtitle">An executable example with a federated model and a personal sleep report</p>
+      <p class="subtitle">A federated sleep apnea model and a runner’s weekly recovery report</p>
       <nav aria-label="Contents">
         <a href="#model">1. Model</a>
         <a href="#example">2. Worked example</a>
@@ -23,12 +23,12 @@
 
     <section aria-labelledby="abstract">
       <h2 id="abstract" class="abstract-heading">Abstract</h2>
-      <p>We study what an observer can infer about one patient from a federated model and a report derived from the same private history. In a finite synthetic example, these releases raise the observer’s expected guessing probability from 0.50 to 0.65 when combined. We compute the joint channel exactly and check each proposed report against a worst-case posterior bound.</p>
+      <p>A runner contributes to a federated sleep apnea model and sends weekly recovery reports to a half-marathon training app. If the app sees the shared model as well as a report with overnight oxygen patterns, its expected success at guessing the runner’s diagnosis rises from 0.50 to 0.65 in this synthetic example. We compute the joint channel exactly and check each report against a worst-case posterior bound.</p>
     </section>
 
     <section id="model" aria-labelledby="model-title">
       <h2 id="model-title">1. Model</h2>
-      <p>Let <var>S</var> denote a synthetic diagnosis label, <var>M</var> the published model and <var>Y</var> the sleep report. The recipient’s transcript is <var>T</var> = (<var>M</var>, <var>Y</var>). Assume initially that <var>P</var>(<var>S</var> = 1) = 1/2. For one guess with unit reward for success, the prior and expected posterior vulnerabilities are</p>
+      <p>Let <var>S</var> indicate whether the local home sleep-test record contains an obstructive sleep apnea diagnosis, <var>M</var> be the published logistic coefficient and <var>Y</var> be the recovery report. The app observes <var>T</var> = (<var>M</var>, <var>Y</var>). Assume initially that <var>P</var>(<var>S</var> = 1) = 1/2. For one guess with unit reward for success, the prior and expected posterior vulnerabilities are</p>
       <div class="equation">
         <math aria-label="V zero equals the maximum over s of P of S equals s.">
           <mrow>
@@ -47,7 +47,7 @@
           </mrow>
         </math>
       </div>
-      <p>We report the expected gain <var>V</var>(<var>T</var>)/<var>V</var><sub>0</sub> and use the largest posterior gain across possible answers to decide whether to release a report. The latter must stay at or below <var>c</var>, the disclosure limit.</p>
+      <p>We report the expected gain <var>V</var>(<var>T</var>)/<var>V</var><sub>0</sub>. The release rule keeps the largest posterior gain across possible answers at or below <var>c</var>. This also bounds the expected gain.</p>
 
       <div class="table-wrap">
         <table class="numbers" id="joint-results">
@@ -58,14 +58,14 @@
       </div>
       <details>
         <summary>Data-generating assumptions and release rule</summary>
-        <p>For the focal patient, a binary sleep feature <var>R</var> agrees with <var>S</var> with probability 11/20. The previous week's mean <var>B</var>, independently 420 or 480 minutes, changes by ±20 minutes according to <var>R</var>. Each of five simulated clients votes for the rule that predicts its local label. The other four votes are independent and fair. The published model is the majority rule with probability 9/10 and its opposite otherwise.</p>
+        <p>For the runner, a binary feature <var>R</var> derived from simulated overnight oxygen dips agrees with <var>S</var> with probability 11/20. The previous week’s mean <var>B</var>, independently 420 or 480 minutes, changes by ±20 minutes according to <var>R</var>. Each of five simulated clients computes one logistic gradient at zero from its local feature and label. Additive shares are used to aggregate the gradient signs. The released coefficient has the sign of the aggregate descent step with probability 9/10 and the opposite sign otherwise.</p>
         <p>For a transcript <var>t</var> and candidate answer <var>A</var>, the release check evaluates max<sub><var>a</var>,<var>s</var></sub> <var>P</var>(<var>S</var> = <var>s</var> | <var>T</var> = <var>t</var>, <var>A</var> = <var>a</var>)/<var>V</var><sub>0</sub> over possible answers. The test depends on the public transcript and request. Every accepted answer extends a history that satisfies the bound. The calculation uses exact fractions.</p>
       </details>
     </section>
 
     <section id="example" aria-labelledby="example-title">
       <h2 id="example-title">2. Worked example</h2>
-      <p>An outside sleep reviewer has seen the shared model and requests a summary from a synthetic patient’s twin. The protected fact is whether the record contains a bipolar disorder diagnosis.</p>
+      <p>The runner allows the home sleep-test diagnosis to contribute to training. The clinic record stays on the phone. For weekly coaching, the running app requests a recovery report. The detailed report includes the mean sleep duration and the number of simulated overnight oxygen dips. The rounded report provides the sleep duration to the nearest hour.</p>
       <p id="session-error" role="alert" hidden></p>
 
       <div class="controls">
@@ -80,10 +80,10 @@
       <p class="small">Changing the limit starts a new session. Current guessing gain <strong id="current-gain">—</strong>. <span id="current-hint"></span></p>
 
       <details>
-        <summary>Private sleep records used in the example</summary>
+        <summary>Private sleep and oximetry records</summary>
         <div class="table-wrap">
           <table class="numbers">
-            <caption>Table 2. Nightly sleep duration in minutes.</caption>
+            <caption>Table 2. Synthetic nightly records by week.</caption>
             <thead>
               <tr><th scope="col">Week</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr>
             </thead>
@@ -94,7 +94,7 @@
 
       <div class="disclosure">
         <div class="controls">
-          <label for="question">Reviewer’s question</label>
+          <label for="question">Request from the running app</label>
           <select id="question"></select>
         </div>
         <p id="question-detail" class="small"></p>
@@ -124,7 +124,7 @@
 
     <section id="benchmark" aria-labelledby="benchmark-title">
       <h2 id="benchmark-title">3. Policy comparison</h2>
-      <p>We compare fixed rounding with the most precise permitted answer at a cap of 1.25 and a mean absolute error target of 30 minutes. The enumerator checks each reachable prefix under every ordering of the three sleep questions.</p>
+      <p>We compare fixed rounding with the most precise permitted answer at a worst-case gain cap of 1.25 and a mean absolute error target of 30 minutes for sleep duration. The enumerator checks each reachable prefix under every ordering of the three sleep questions.</p>
       <div class="table-wrap">
         <table class="numbers">
           <caption>Table 3. Utility and leakage for the two release policies.</caption>
@@ -146,7 +146,7 @@
     </section>
 
     <footer>
-      <p>Synthetic data. The local process simulates clients, share holders, and the patient’s device. The recipient observes the published model and approved reports. See <code>METHOD.md</code> for the scope of the bound.</p>
+      <p>Synthetic data. The local process simulates clients, share holders, and the runner’s device. The training app observes the published model and approved reports. See <code>METHOD.md</code> for the assumptions.</p>
     </footer>
   </main>
 </body>

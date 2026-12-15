@@ -51,7 +51,7 @@ legend { padding: 0 .15rem; }
 .option { display: flex; align-items: baseline; gap: .4rem; cursor: pointer; padding: .18rem 0; }
 .option input { flex: 0 0 auto; margin: 0; }
 .option small { display: block; font-size: .82rem; }
-.option .output { margin-left: auto; }
+.option .output { margin-left: auto; max-width: 43%; white-space: normal; text-align: right; }
 #assessment { margin: .55rem 0; }
 #assessment p { margin: .1rem 0 .3rem; }
 #assessment.over strong, #session-error { color: #7c281c; }
