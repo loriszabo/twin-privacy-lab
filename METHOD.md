@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Method and scope
+
+## Observation model
+
+The protected input is a single synthetic patient's diagnosis bit \(S\), with equal prior weight on each value. The state also contains a recent sleep feature \(R\) and the previous week's mean \(B\). The recent mean is \(B-20\) minutes when \(R=1\) and \(B+20\) otherwise. \(B\) is independently set to 420 or 480 minutes with equal probability. The feature agrees with \(S\) with probability 0.55. These parameters are demonstration choices. They are intentionally weak and carry no clinical interpretation.
+
+A local client votes for the classification rule that predicts its own label from its sleep feature. Four other simulated clients contribute independent fair votes. The aggregator computes the majority and publishes that rule with probability 0.9 and its opposite otherwise. Each vote is split additively modulo 257 across two simulated share holders. The aggregation roles are implemented in a single process, with deterministic randomness for the illustrated session. The exact probabilities for the benchmark marginalize the background votes and randomized response.
+
+With the other votes fixed, releasing one randomized majority rule is pure \(\epsilon=\ln 9\) differentially private under replacement of one participating patient's record, because the two possible Bernoulli distributions have probabilities 0.9 and 0.1. This bound applies to the released rule under the specified mechanism. The aggregator that sees the unnoised sum is trusted to apply randomized response. For the information-flow calculation, the reviewer sees only the released rule and the twin's approved reports. The analysis assumes the reviewer lacks access to the individual shares or the raw sum. One pilot model release is simulated. Repeated federated rounds would have to enter the disclosure transcript.
+
+## Exact leakage and verification
+
+For unit reward on a correct diagnosis guess, prior vulnerability is \(V(S)=\max_s P(S=s)\). Given observable transcript \(T\), expected posterior vulnerability is \(V(S\mid T)=\sum_t\max_s P(S=s,T=t)\). The expected multiplicative leakage is the ratio of posterior to prior vulnerability. The interface also shows the largest \(\max_s P(S=s\mid T=t)\) over possible outputs, divided by prior vulnerability.
+
+The model and report share private inputs. The calculation enumerates the joint distribution including the sleep feature, then filters it on the public transcript. It does not sum leakage scores computed in isolation or assume the channels are independent conditional on the diagnosis alone. Each export is deterministic once its inputs are fixed. An observer who already sees the model gains zero additional evidence from a faithful description of the model alone under this threat model. The personal score uses the same model together with the private sleep feature and is evaluated as a new observation.
+
+The release check conditions on the full visible transcript. For each permitted request and candidate output rule, it partitions the remaining worlds by possible answer and checks every resulting posterior against the same 1.25× cap. With a 0.5 baseline this is a cap of 0.625 on the best probability of guessing the diagnosis. By induction, each accepted extension stays within the cap. Refusal is a deterministic function of the visible request, transcript and limit, so an observed refusal conveys no new information in the modeled policy. Any data-dependent choice outside that policy would itself be an observable to model. The enumerator checks all orders and branches of the three sleep questions. Identical retries return the same answer and receipt. The expected precision comparison uses a fixed request order, while the bound covers adaptive choice among the modelled requests.
+
+The browser represents the patient's phone. A Python backend binds to loopback and keeps a per-session HMAC key. A receipt authenticates the released value, recipient, actual provenance, model version, cap, current guessing gain and preceding receipt. Verification checks the latest local checkpoint to detect truncation and replays the release policy on the authenticated transcript. Receipts verify against the active session and key. Restarting the process, changing the limit, or resetting the example ends that session. The prototype's trust boundary is the local Python process. The browser views private drafts. A remote recipient is represented only by the observation channel, which contains the public model and approved report values. The proof covers the stated finite model and the controlled transcripts. It provides no evidence about additional recipient knowledge, unmodeled external transfers, endpoint compromise, or clinical validity.
+
+## References
+
+- Kawamoto, Chatzikokolakis and Palamidessi. [On the Compositionality of Quantitative Information Flow](https://lmcs.episciences.org/3860).
+- Boreale and Pampaloni. [Quantitative information flow under generic leakage functions and adaptive adversaries](https://lmcs.episciences.org/1606).
+- Kairouz, Liu and Steinke. [The Distributed Discrete Gaussian Mechanism for Federated Learning with Secure Aggregation](https://proceedings.mlr.press/v139/kairouz21a.html).
+- [Digital phenotyping in bipolar disorder with longitudinal Fitbit data](https://pubmed.ncbi.nlm.nih.gov/39397313/), which motivates the choice of a synthetic sleep example.

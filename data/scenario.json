@@ -1,0 +1,16 @@
+{
+  "license": "CC0-1.0",
+  "protected_fact": "Whether a bipolar disorder diagnosis appears in the synthetic history",
+  "prior": {"diagnosis_absent": "1/2", "diagnosis_recorded": "1/2"},
+  "shorter_sleep_probability": {"diagnosis_absent": "9/20", "diagnosis_recorded": "11/20"},
+  "baseline_minutes": [420, 480],
+  "weekly_change_minutes": 20,
+  "background_clients": 4,
+  "truthful_model_release_probability": "9/10",
+  "previous_week_offsets": [-12, 4, -2, 15, -8, 8, -5],
+  "current_week_offsets": [12, -9, 6, -16, 5, -4, 6],
+  "demo_profile": {"diagnosis_recorded": true, "shorter_sleep": true, "baseline_minutes": 420},
+  "demo_seed": 12,
+  "guessing_gain_cap": "5/4",
+  "sleep_error_target_minutes": 30
+}
