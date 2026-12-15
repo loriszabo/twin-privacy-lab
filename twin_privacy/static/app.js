@@ -3,31 +3,26 @@
 
 const byId = (id) => document.getElementById(id);
 const gain = (value) => `${value.toFixed(2)}×`;
-const percent = (value) => `${(value * 100).toFixed(1).replace(/\.0$/, "")}%`;
-const rational = (value) => {
-  const [numerator, denominator = "1"] = value.split("/");
-  return Number(numerator) / Number(denominator);
-};
+const percent = (value) => `${(value * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
 let state = null;
 let questionId = "recent";
 let reportId = "recent-exact";
 let busy = false;
-let benchmarkLoaded = false;
 
-function node(tag, className, value) {
+function node(tag, value) {
   const item = document.createElement(tag);
-  if (className) item.className = className;
   if (value !== undefined) item.textContent = value;
   return item;
 }
 
 async function request(path, data) {
-  const response = await fetch(path, data === undefined ? undefined : {
+  const options = data === undefined ? undefined : {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(data),
-  });
+  };
+  const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Request failed.");
   return result;
@@ -39,34 +34,18 @@ function displayError(message) {
   alert.hidden = !message;
 }
 
-function showView() {
-  const hash = location.hash.slice(1);
-  const view = ["simulator", "benchmark", "method"].includes(hash) ? hash : "simulator";
-  for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== view;
-  for (const link of document.querySelectorAll("[data-nav]")) {
-    if (link.dataset.nav === view) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-  if (view === "benchmark" && !benchmarkLoaded) loadBenchmark();
+function tableRow(label, values) {
+  const row = node("tr");
+  const heading = node("th", label);
+  heading.scope = "row";
+  row.append(heading, ...values.map((value) => node("td", value)));
+  return row;
 }
 
-function chart() {
-  const plot = node("div", "plot");
-  const axis = node("div", "axis");
-  for (const hour of [8, 7, 6, 5]) axis.append(node("span", "", `${hour}h`));
-  state.nights.forEach((value, index) => {
-    const night = node("div", index < 7 ? "night" : "night recent");
-    const bar = node("i");
-    const label = `Night ${index + 1}: ${Math.floor(value / 60)}h ${value % 60}m`;
-    const height = Math.max(0, Math.min(1, (value - 300) / 180));
-    bar.style.setProperty("--bar", String(height));
-    night.title = label;
-    night.append(bar, node("span", "", String(index + 1)));
-    plot.append(night);
-  });
-  const description = state.nights.map((value, index) => `Night ${index + 1}: ${value} minutes`);
-  byId("chart").setAttribute("aria-label", `Synthetic sleep duration over 14 nights. ${description.join(". ")}.`);
-  byId("chart").replaceChildren(axis, plot);
+function showRecords() {
+  const previous = tableRow("Previous", state.nights.slice(0, 7));
+  const recent = tableRow("Recent", state.nights.slice(7));
+  byId("sleep-records").replaceChildren(previous, recent);
 }
 
 function showHistory() {
@@ -74,144 +53,120 @@ function showHistory() {
   list.replaceChildren();
   byId("receipt-count").textContent = `${state.receipts.length} ${state.receipts.length === 1 ? "event" : "events"}`;
   for (const {entry} of state.receipts) {
-    const row = node("li");
-    const marker = node("span", "history-marker", entry.action === "model" ? "⇄" : "↗");
-    marker.setAttribute("aria-hidden", "true");
-    const details = node("div");
-    const detail = entry.action === "model" ? `${entry.model_version} · ${entry.answer}` :
-      `${entry.answer} · ${entry.recipient}`;
-    const sources = node("details", "source-details");
-    const sourceList = node("ul");
-    for (const source of entry.sources) sourceList.append(node("li", "", source));
-    sources.append(node("summary", "", "View sources"), sourceList);
-    details.append(node("strong", "", entry.title), node("small", "", detail), sources);
-    const risk = node("span", "history-gain", gain(rational(entry.worst_remaining_guessing_gain)));
-    risk.title = "Guessing gain after this event";
-    row.append(marker, details, risk);
+    const [numerator, denominator = "1"] = entry.worst_remaining_guessing_gain.split("/");
+    const description = entry.action === "model" ? `${entry.model_version}. ${entry.answer}` : entry.answer;
+    const row = tableRow(entry.title, [description, gain(Number(numerator) / Number(denominator))]);
+    row.lastElementChild.className = "output";
+    const details = node("details");
+    details.className = "source-details";
+    const sources = node("ul");
+    for (const source of entry.sources) sources.append(node("li", source));
+    details.append(node("summary", "Source records"), sources);
+    row.cells[1].append(details);
     list.append(row);
   }
 }
 
 function chosenReport() {
-  const alternatives = state.questions.find((item) => item.id === questionId).reports;
   const selected = state.reports[reportId];
-  if (selected.allowed && !selected.shared) return selected;
   if (selected.shared) return null;
-  return alternatives.map((id) => state.reports[id]).find((item) => item.allowed && !item.shared);
+  if (selected.allowed) return selected;
+  const question = state.questions.find((item) => item.id === questionId);
+  return question.reports.map((id) => state.reports[id]).find((item) => item.allowed && !item.shared);
 }
 
-function showReport() {
-  if (!state) return;
+function showReport(restoreFocus = false) {
   const question = state.questions.find((item) => item.id === questionId);
   byId("question-detail").textContent = question.question;
   const options = byId("report-options");
   options.replaceChildren();
   for (const id of question.reports) {
     const report = state.reports[id];
-    const label = node("label", "option");
+    const label = node("label");
+    label.className = "option";
     const input = node("input");
     input.type = "radio";
     input.name = "report";
-    input.value = id;
     input.checked = id === reportId;
     input.addEventListener("change", () => {
       reportId = id;
       byId("release-note").textContent = "";
-      showReport();
-      options.querySelector("input:checked").focus();
+      showReport(true);
     });
-    const details = node("span");
-    details.append(node("b", "", report.name), node("small", "", report.description));
-    label.append(input, details, node("span", "value", report.value));
+    const text = node("span");
+    text.append(node("strong", report.name), node("small", report.description));
+    const value = node("span", report.value);
+    value.className = "output";
+    label.append(input, text, value);
     options.append(label);
   }
 
   const selected = state.reports[reportId];
   const assessment = byId("assessment");
   assessment.classList.toggle("over", !selected.allowed);
-  const title = node("div", "assessment-title");
-  const status = selected.shared ? "Already shared" : selected.allowed ? "Within your limit" : "Would exceed your limit";
-  title.append(node("strong", "", status), node("b", "", gain(selected.worst_gain)));
-  const evidence = `Worst-case guessing gain after this release · limit ${gain(state.cap)}`;
-  assessment.replaceChildren(title, node("p", "", evidence));
+  const decision = selected.shared ? "Already shared." :
+    selected.allowed ? "Within your limit." : "Would exceed your limit.";
+  const result = node("p");
+  result.append(node("strong", decision), ` Maximum posterior success ${selected.worst_guess_fraction}. `
+    + `Guessing gain ${gain(selected.worst_gain)} at a limit of ${gain(state.cap)}.`);
+  assessment.replaceChildren(result);
+
+  const alternative = chosenReport();
+  if (alternative && alternative.id !== selected.id) {
+    assessment.append(node("p", `${alternative.name} gives a maximum posterior success of `
+      + `${alternative.worst_guess_fraction} and a guessing gain of ${gain(alternative.worst_gain)}.`));
+  }
   if (selected.allowed && selected.error_minutes > 0) {
-    assessment.append(node("p", "", `Mean error in the example model: ${selected.error_minutes} min.`));
+    assessment.append(node("p", `Mean absolute error under the current transcript: ${selected.error_minutes} minutes.`));
   }
-  const action = chosenReport();
-  byId("share").disabled = busy || !action;
-  byId("share").textContent = selected.shared ? "Report already shared" :
-    !action ? "No further report within limit" : action.id === selected.id ? "Share this report" :
-      (action.id === "change-rounded" ? "Share change band" :
-        action.id === "model-text" ? "Share model description" : "Share rounded report");
-  byId("share").title = action ? `${action.name} · ${action.value}` : "";
-  if (action && action.id !== selected.id) {
-    assessment.append(node("p", "", `The ${action.name.toLowerCase()} has a ${gain(action.worst_gain)} worst-case gain.`));
-  }
+  const action = byId("share");
+  action.disabled = busy || !alternative;
+  if (selected.shared) action.textContent = "Report already shared";
+  else if (!alternative) action.textContent = "No further report within limit";
+  else if (alternative.id === selected.id) action.textContent = "Share this report";
+  else if (alternative.id === "change-rounded") action.textContent = "Share change band";
+  else if (alternative.id === "model-text") action.textContent = "Share model description";
+  else action.textContent = "Share rounded report";
+  if (restoreFocus) options.querySelector("input:checked").focus();
 }
 
 function render() {
   byId("cap").value = String(state.cap);
   byId("current-gain").textContent = gain(state.current_gain);
-  const probability = Math.max(state.diagnosis_probability, 1 - state.diagnosis_probability);
-  byId("current-hint").textContent = `${percent(probability)} best guess · ${percent(state.baseline_guess)} before sharing`;
+  const success = Math.max(state.diagnosis_probability, 1 - state.diagnosis_probability);
+  byId("current-hint").textContent = `Posterior success ${percent(success)}. Prior success ${percent(state.baseline_guess)}.`;
   const select = byId("question");
   if (select.options.length === 0) {
     for (const item of state.questions) select.add(new Option(item.label, item.id));
   }
   select.value = questionId;
-  chart();
+  showRecords();
   showHistory();
   showReport();
-  byId("verify").disabled = false;
-  byId("download").disabled = false;
 }
 
-async function start(cap = "1.25") {
+async function update(action, payload) {
   if (busy) return;
   busy = true;
   displayError("");
-  byId("reset").disabled = true;
-  byId("cap").disabled = true;
-  byId("share").disabled = true;
+  for (const id of ["reset", "cap", "question", "share"]) byId(id).disabled = true;
   try {
-    state = await request("/api/session", {cap, session: state?.session});
-    questionId = "recent";
-    reportId = "recent-exact";
-    byId("release-note").textContent = "";
+    state = await request(`/api/${action}`, payload);
+    if (action === "session") {
+      questionId = "recent";
+      reportId = "recent-exact";
+      byId("release-note").textContent = "";
+    } else {
+      reportId = payload.report;
+      byId("release-note").textContent = `Released ${state.reports[reportId].value}.`;
+    }
     byId("verify-result").textContent = "";
-  } catch (error) {
-    displayError(`Could not start the example. ${error.message}`);
-  } finally {
-    busy = false;
-    byId("cap").disabled = false;
-    byId("reset").disabled = false;
-    if (state) render();
-  }
-}
-
-async function share() {
-  if (busy || !state) return;
-  const report = chosenReport();
-  if (!report) return;
-  busy = true;
-  byId("share").disabled = true;
-  byId("cap").disabled = true;
-  byId("reset").disabled = true;
-  byId("question").disabled = true;
-  displayError("");
-  try {
-    state = await request("/api/share", {session: state.session, report: report.id});
-    reportId = report.id;
-    byId("verify-result").textContent = "";
-    byId("release-note").textContent = `Shared ${report.value} with the outside sleep reviewer.`;
   } catch (error) {
     displayError(error.message);
   } finally {
     busy = false;
-    byId("cap").disabled = false;
-    byId("reset").disabled = false;
-    byId("question").disabled = false;
-    render();
+    for (const id of ["reset", "cap", "question"]) byId(id).disabled = false;
+    if (state) render();
   }
 }
 
@@ -228,11 +183,8 @@ async function verify() {
 
 function download() {
   if (!state) return;
-  const url = URL.createObjectURL(new Blob([JSON.stringify({
-    scenario: "synthetic-sleep-twin",
-    cap: state.cap,
-    receipts: state.receipts,
-  }, null, 2)], {type: "application/json"}));
+  const payload = JSON.stringify({scenario: "synthetic-sleep-twin", cap: state.cap, receipts: state.receipts}, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], {type: "application/json"}));
   const link = node("a");
   link.href = url;
   link.download = "twin-disclosure-receipts.json";
@@ -241,55 +193,38 @@ function download() {
 }
 
 async function loadBenchmark() {
-  const container = byId("benchmark-chart");
-  container.textContent = "Calculating…";
+  const examples = byId("joint-body");
   try {
     const result = await request("/api/benchmark");
-    const bars = node("div", "benchmark-bars");
-    const stages = [
-      ["Shared model", result.unguarded.model.expected_gain],
-      ["Exact sleep report", result.unguarded.report.expected_gain],
-      ["Model and report", result.unguarded.joint.expected_gain],
-      ["Worst joint outcome", result.unguarded.joint.worst_gain],
-    ];
-    stages.forEach(([label, amount], index) => {
-      const row = node("div", index > 1 ? "benchmark-row combined" : "benchmark-row");
-      const track = node("div", "gain-track");
-      track.setAttribute("aria-hidden", "true");
-      const fill = node("i");
-      fill.style.setProperty("--gain", `${(amount - 1) * 200}%`);
-      track.append(fill);
-      row.append(node("span", "", label), track, node("b", "", gain(amount)));
-      bars.append(row);
-    });
-    container.replaceChildren(bars);
-    byId("world-count").textContent = `${result.synthetic_worlds} synthetic worlds`;
-    const table = byId("comparison");
-    const measures = [
-      ["Worst-case guessing gain", "worst_guessing_gain", gain],
-      ["Distinct questions answered", "expected_distinct_answers", String],
-      ["Expected exact answers · fixed request order", "expected_exact_answers_fixed_order", (value) => value.toFixed(2)],
-      ["Largest conditional mean error", "max_conditional_error_minutes", (value) => `${value} min`],
-      ["Prefixes evaluated", "nodes_checked", String],
-    ];
-    table.replaceChildren();
-    for (const [label, key, format] of measures) {
-      const row = node("tr");
-      row.append(node("td", "", label), node("td", "", format(result.fixed[key])),
-        node("td", "", format(result.adaptive[key])));
-      table.append(row);
+    examples.replaceChildren(tableRow("None", ["1/2", "1/2", "1.00×"]));
+    for (const [label, key] of [["Shared model", "model"], ["Exact sleep report", "report"], ["Both releases", "joint"]]) {
+      const row = result.unguarded[key];
+      examples.append(tableRow(label, [row.expected_guess_fraction, row.worst_guess_fraction, gain(row.expected_gain)]));
     }
+
+    const metrics = [
+      ["Maximum guessing gain", "worst_guessing_gain", gain],
+      ["Expected distinct questions answered", "expected_distinct_answers", String],
+      ["Expected exact answers, fixed request order", "expected_exact_answers_fixed_order", (value) => value.toFixed(2)],
+      ["Largest conditional mean absolute error", "max_conditional_error_minutes", (value) => `${value} min`],
+      ["Transcript prefixes evaluated", "nodes_checked", String],
+    ];
+    byId("comparison").replaceChildren(...metrics.map(([label, key, format]) =>
+      tableRow(label, [format(result.fixed[key]), format(result.adaptive[key])])));
     byId("benchmark-note").textContent =
-      "Both policies answer all three questions in this example. The adaptive policy sometimes releases exact detail within the same limit. Run python app.py --benchmark to reproduce these results.";
-    benchmarkLoaded = true;
+      "Both policies answer all three questions in this example. The additional benefit of the adaptive policy is greater precision on some transcripts.";
   } catch (error) {
-    container.textContent = error.message;
+    examples.querySelector("td").textContent = error.message;
   }
 }
 
-byId("reset").addEventListener("click", () => start(byId("cap").value));
-byId("cap").addEventListener("change", (event) => start(event.target.value));
-byId("share").addEventListener("click", share);
+const restart = () => update("session", {cap: byId("cap").value, session: state?.session});
+byId("reset").addEventListener("click", restart);
+byId("cap").addEventListener("change", restart);
+byId("share").addEventListener("click", () => {
+  const report = state && chosenReport();
+  if (report) update("share", {session: state.session, report: report.id});
+});
 byId("verify").addEventListener("click", verify);
 byId("download").addEventListener("click", download);
 byId("question").addEventListener("change", (event) => {
@@ -298,6 +233,5 @@ byId("question").addEventListener("change", (event) => {
   byId("release-note").textContent = "";
   showReport();
 });
-window.addEventListener("hashchange", showView);
-showView();
-start();
+loadBenchmark();
+restart();

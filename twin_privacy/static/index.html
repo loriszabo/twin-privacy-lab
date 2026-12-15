@@ -4,169 +4,150 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#183c35">
-  <title>Twin Privacy Lab · Disclosure simulator</title>
+  <title>Compositional Leakage in a Digital Health Twin</title>
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <aside class="sidebar">
-    <a class="brand" href="#simulator" aria-label="Twin Privacy Lab, simulator">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
-      <span>Twin Privacy Lab<small>Open research demo</small></span>
-    </a>
-    <nav aria-label="Primary">
-      <a href="#simulator" data-nav="simulator"><span class="nav-icon tiles" aria-hidden="true"></span>Simulator</a>
-      <a href="#benchmark" data-nav="benchmark"><span class="nav-icon bars" aria-hidden="true"></span>Benchmark</a>
-      <a href="#method" data-nav="method"><span class="nav-icon page" aria-hidden="true"></span>Method</a>
-    </nav>
-    <div class="sidebar-bottom">
-      <span class="local-dot" aria-hidden="true"></span>
-      <span>Local session<small>Synthetic records only</small></span>
-    </div>
-  </aside>
+  <main>
+    <header>
+      <h1>Compositional Leakage in a Digital Health Twin</h1>
+      <p class="subtitle">An executable example with a federated model and a personal sleep report</p>
+      <nav aria-label="Contents">
+        <a href="#model">1. Model</a>
+        <a href="#example">2. Worked example</a>
+        <a href="#benchmark">3. Policy comparison</a>
+        <a href="#references">References</a>
+      </nav>
+    </header>
 
-  <main id="main">
-    <section id="simulator" class="view">
-      <header class="main-header">
-        <div>
-          <div class="eyebrow"><span class="accent-line"></span>DIGITAL HEALTH TWIN</div>
-          <h1>Disclosure simulator</h1>
-          <p>See what a shared model and a personal sleep report reveal together.</p>
-        </div>
-        <button class="button secondary reset" id="reset" type="button"><span aria-hidden="true">↻</span> Reset example</button>
-      </header>
-
-      <p class="notice error" id="session-error" role="alert" hidden></p>
-
-      <section class="summary" aria-label="Privacy overview">
-        <article class="card metric">
-          <div class="metric-heading"><span class="metric-icon" aria-hidden="true">◎</span> Protected fact</div>
-          <strong>Diagnosis in record</strong>
-          <small>Synthetic bipolar disorder label</small>
-        </article>
-        <article class="card metric">
-          <div class="metric-heading"><span class="metric-icon" aria-hidden="true">≈</span> Current guessing gain</div>
-          <strong id="current-gain">—</strong>
-          <small id="current-hint">Before any sleep report</small>
-        </article>
-        <article class="card metric">
-          <label class="metric-heading" for="cap"><span class="metric-icon" aria-hidden="true">◇</span> Disclosure limit</label>
-          <select id="cap" aria-describedby="cap-hint">
-            <option value="1.15">1.15×</option>
-            <option value="1.25" selected>1.25×</option>
-            <option value="1.45">1.45×</option>
-          </select>
-          <small id="cap-hint">Changing the limit starts a new session</small>
-        </article>
-      </section>
-
-      <div class="workspace-grid">
-        <div class="left-column">
-          <section class="card timeline-card" aria-labelledby="sleep-title">
-            <div class="card-heading">
-              <div><h2 id="sleep-title">Sleep timeline</h2><p>14 nights in the patient’s private twin</p></div>
-              <span class="chip private"><span aria-hidden="true">●</span> On device</span>
-            </div>
-            <div id="chart" class="chart" role="img" aria-label="Synthetic nightly sleep duration"></div>
-            <div class="chart-legend">
-              <span><i class="swatch previous"></i>Previous week</span>
-              <span><i class="swatch latest"></i>Recent week</span>
-              <span class="chart-source">Wearable data</span>
-            </div>
-          </section>
-
-          <section class="card history-card" aria-labelledby="history-title">
-            <div class="card-heading">
-              <div><h2 id="history-title">Disclosure history</h2><p>What the outside sleep reviewer can see</p></div>
-              <span class="chip neutral" id="receipt-count">0 events</span>
-            </div>
-            <ol id="history" class="history-list"></ol>
-            <div class="history-footer">
-              <button class="button secondary small" id="verify" type="button">Verify receipts</button>
-              <button class="button text small" id="download" type="button">Download JSON <span aria-hidden="true">↓</span></button>
-              <span id="verify-result" class="verify-result" role="status"></span>
-            </div>
-          </section>
-        </div>
-
-        <section class="card release-card" aria-labelledby="release-title">
-          <div class="card-heading">
-            <div><h2 id="release-title">Check a disclosure</h2><p>Preview a report before it leaves the twin.</p></div>
-            <span class="panel-icon" aria-hidden="true">↗</span>
-          </div>
-          <label class="field-label" for="question">Question from the reviewer</label>
-          <select id="question"></select>
-          <p id="question-detail" class="question-detail"></p>
-          <fieldset class="options">
-            <legend>Report detail</legend>
-            <div id="report-options"></div>
-          </fieldset>
-          <div id="assessment" class="assessment" aria-live="polite"></div>
-          <button class="button primary wide" id="share" type="button" disabled>Loading example…</button>
-          <p id="release-note" class="release-note" role="status"></p>
-        </section>
-      </div>
+    <section aria-labelledby="abstract">
+      <h2 id="abstract" class="abstract-heading">Abstract</h2>
+      <p>We study what an observer can infer about one patient from a federated model and a report derived from the same private history. In a finite synthetic example, these releases raise the observer’s expected guessing probability from 0.50 to 0.65 when combined. We compute the joint channel exactly and check each proposed report against a worst-case posterior bound.</p>
     </section>
 
-    <section id="benchmark" class="view" hidden>
-      <header class="main-header">
-        <div>
-          <div class="eyebrow"><span class="accent-line"></span>EXACT ENUMERATION</div>
-          <h1>Benchmark</h1>
-          <p>Compare the information revealed by each release and by both together.</p>
-        </div>
-        <a class="button secondary" href="#simulator">Open simulator <span aria-hidden="true">↗</span></a>
-      </header>
-      <section class="card benchmark-card">
-        <div class="card-heading">
-          <div><h2>Guessing gain without a release check</h2>
-            <p>Relative to a 50% chance of guessing the protected fact correctly.</p></div>
-          <span class="chip private" id="world-count">Synthetic worlds</span>
-        </div>
-        <div id="benchmark-chart" aria-live="polite"></div>
-        <p class="benchmark-note">The expected gain averages across outputs. The worst-case gain uses the most revealing possible output.</p>
-      </section>
-      <section class="card benchmark-card">
-        <div class="card-heading"><div><h2>Policies at the 1.25× limit</h2>
-          <p>Exact checks over all reachable prefixes and question orderings.</p></div></div>
+    <section id="model" aria-labelledby="model-title">
+      <h2 id="model-title">1. Model</h2>
+      <p>Let <var>S</var> denote a synthetic diagnosis label, <var>M</var> the published model and <var>Y</var> the sleep report. The recipient’s transcript is <var>T</var> = (<var>M</var>, <var>Y</var>). Assume initially that <var>P</var>(<var>S</var> = 1) = 1/2. For one guess with unit reward for success, the prior and expected posterior vulnerabilities are</p>
+      <div class="equation">
+        <math aria-label="V zero equals the maximum over s of P of S equals s.">
+          <mrow>
+            <msub><mi>V</mi><mn>0</mn></msub><mo>=</mo>
+            <munder><mo>max</mo><mi>s</mi></munder>
+            <mi>P</mi><mo stretchy="false">(</mo><mi>S</mi><mo>=</mo><mi>s</mi><mo stretchy="false">)</mo><mo>,</mo>
+          </mrow>
+        </math>
+        <math aria-label="V of T equals the sum over t of the maximum over s of P of S equals s and T equals t.">
+          <mrow>
+            <mi>V</mi><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo><mo>=</mo>
+            <munder><mo>∑</mo><mi>t</mi></munder>
+            <munder><mo>max</mo><mi>s</mi></munder>
+            <mi>P</mi><mo stretchy="false">(</mo><mi>S</mi><mo>=</mo><mi>s</mi><mo>,</mo>
+            <mi>T</mi><mo>=</mo><mi>t</mi><mo stretchy="false">)</mo><mo>.</mo>
+          </mrow>
+        </math>
+      </div>
+      <p>We report the expected gain <var>V</var>(<var>T</var>)/<var>V</var><sub>0</sub> and use the largest posterior gain across possible answers to decide whether to release a report. The latter must stay at or below <var>c</var>, the disclosure limit.</p>
+
+      <div class="table-wrap">
+        <table class="numbers" id="joint-results">
+          <caption>Table 1. Exact enumeration of the joint channel.</caption>
+          <thead><tr><th scope="col">Observation</th><th scope="col">Expected success</th><th scope="col">Maximum success</th><th scope="col">Expected gain</th></tr></thead>
+          <tbody id="joint-body"><tr><td colspan="4">Calculating…</td></tr></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>Data-generating assumptions and release rule</summary>
+        <p>For the focal patient, a binary sleep feature <var>R</var> agrees with <var>S</var> with probability 11/20. The previous week's mean <var>B</var>, independently 420 or 480 minutes, changes by ±20 minutes according to <var>R</var>. Each of five simulated clients votes for the rule that predicts its local label. The other four votes are independent and fair. The published model is the majority rule with probability 9/10 and its opposite otherwise.</p>
+        <p>For a transcript <var>t</var> and candidate answer <var>A</var>, the release check evaluates max<sub><var>a</var>,<var>s</var></sub> <var>P</var>(<var>S</var> = <var>s</var> | <var>T</var> = <var>t</var>, <var>A</var> = <var>a</var>)/<var>V</var><sub>0</sub> over possible answers. The test depends on the public transcript and request. Every accepted answer extends a history that satisfies the bound. The calculation uses exact fractions.</p>
+      </details>
+    </section>
+
+    <section id="example" aria-labelledby="example-title">
+      <h2 id="example-title">2. Worked example</h2>
+      <p>An outside sleep reviewer has seen the shared model and requests a summary from a synthetic patient’s twin. The protected fact is whether the record contains a bipolar disorder diagnosis.</p>
+      <p id="session-error" role="alert" hidden></p>
+
+      <div class="controls">
+        <label for="cap">Disclosure limit <var>c</var></label>
+        <select id="cap">
+          <option value="1.15">1.15×</option>
+          <option value="1.25" selected>1.25×</option>
+          <option value="1.45">1.45×</option>
+        </select>
+        <button id="reset" type="button">Reset example</button>
+      </div>
+      <p class="small">Changing the limit starts a new session. Current guessing gain <strong id="current-gain">—</strong>. <span id="current-hint"></span></p>
+
+      <details>
+        <summary>Private sleep records used in the example</summary>
         <div class="table-wrap">
-          <table>
-            <thead><tr><th>Measure</th><th>Fixed rounding</th><th>Adaptive choice</th></tr></thead>
-            <tbody id="comparison"></tbody>
+          <table class="numbers">
+            <caption>Table 2. Nightly sleep duration in minutes.</caption>
+            <thead>
+              <tr><th scope="col">Week</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr>
+            </thead>
+            <tbody id="sleep-records"></tbody>
           </table>
         </div>
-        <p id="benchmark-note" class="benchmark-note"></p>
-      </section>
-    </section>
+      </details>
 
-    <section id="method" class="view" hidden>
-      <header class="main-header">
-        <div>
-          <div class="eyebrow"><span class="accent-line"></span>REPRODUCIBLE METHODS</div>
-          <h1>How the check works</h1>
-          <p>One protected fact, a finite model of the recipient, and an exact calculation.</p>
+      <div class="disclosure">
+        <div class="controls">
+          <label for="question">Reviewer’s question</label>
+          <select id="question"></select>
         </div>
-      </header>
-      <div class="method-grid">
-        <article class="card method-card"><h2>What the recipient sees</h2>
-          <p>An outside sleep reviewer can see the shared one-bit model and any sleep reports the twin releases to them. The modeled prior assigns a 50% chance to each diagnosis label. The timeline and the source diagnosis stay inside the local app.</p>
-        </article>
-        <article class="card method-card"><h2>Federated learning</h2>
-          <p>Five simulated devices each fit one of two sleep rules from a local example. Two simulated share holders add separate shares of the votes. The aggregator recovers the sum and applies randomized response to the majority rule before publishing it.</p>
-        </article>
-        <article class="card method-card"><h2>Quantitative information flow</h2>
-          <p>Guessing gain is the best probability of guessing the diagnosis after observing the transcript, divided by the best probability before disclosure. The release check examines all possible answers under the current transcript and applies the limit to the largest resulting gain.</p>
-          <p><a href="https://lmcs.episciences.org/3860">Kawamoto et al. on compositional leakage ↗</a></p>
-        </article>
-        <article class="card method-card"><h2>Scope of the guarantee</h2>
-          <p>The bound holds for the enumerated synthetic data-generating model and the disclosures handled by this app. A receipt authenticates the local history with a session key. The simulation assumes noncolluding share holders, a trusted noise step and no additional observations beyond the modeled transcript.</p>
-        </article>
+        <p id="question-detail" class="small"></p>
+        <fieldset>
+          <legend>Candidate report</legend>
+          <div id="report-options"></div>
+        </fieldset>
+        <div id="assessment" aria-live="polite"></div>
+        <button id="share" type="button" disabled>Loading example…</button>
+        <span id="release-note" class="small" role="status"></span>
+      </div>
+
+      <h3>Disclosure history</h3>
+      <div class="table-wrap">
+        <table>
+          <caption id="receipt-count">0 events</caption>
+          <thead><tr><th scope="col">Event</th><th scope="col">Observable result</th><th scope="col">Guessing gain</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <div class="controls">
+        <button id="verify" type="button">Verify receipts</button>
+        <button id="download" type="button">Download JSON</button>
+        <span id="verify-result" class="small" role="status"></span>
       </div>
     </section>
 
-    <footer class="main-footer"><span>Twin Privacy Lab</span><span>Python · Synthetic data · MIT</span></footer>
+    <section id="benchmark" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">3. Policy comparison</h2>
+      <p>We compare fixed rounding with the most precise permitted answer at a cap of 1.25 and a mean absolute error target of 30 minutes. The enumerator checks each reachable prefix under every ordering of the three sleep questions.</p>
+      <div class="table-wrap">
+        <table class="numbers">
+          <caption>Table 3. Utility and leakage for the two release policies.</caption>
+          <thead><tr><th scope="col">Measure</th><th scope="col">Fixed rounding</th><th scope="col">Adaptive choice</th></tr></thead>
+          <tbody id="comparison"></tbody>
+        </table>
+      </div>
+      <p id="benchmark-note"></p>
+      <p>Reproduce the enumeration with <code>python app.py --benchmark</code>.</p>
+    </section>
+
+    <section id="references" aria-labelledby="references-title">
+      <h2 id="references-title">References</h2>
+      <ol>
+        <li>Y. Kawamoto, K. Chatzikokolakis, and C. Palamidessi. <a href="https://lmcs.episciences.org/3860">On the compositionality of quantitative information flow</a>. <cite>Logical Methods in Computer Science</cite>, 13(3), 2017.</li>
+        <li>M. Boreale and F. Pampaloni. <a href="https://lmcs.episciences.org/1606">Quantitative information flow under generic leakage functions and adaptive adversaries</a>. <cite>Logical Methods in Computer Science</cite>, 11(4), 2015.</li>
+        <li>P. Kairouz, Z. Liu, and T. Steinke. <a href="https://proceedings.mlr.press/v139/kairouz21a.html">The distributed discrete Gaussian mechanism for federated learning with secure aggregation</a>. <cite>ICML</cite>, 2021.</li>
+      </ol>
+    </section>
+
+    <footer>
+      <p>Synthetic data. The local process simulates clients, share holders, and the patient’s device. The recipient observes the published model and approved reports. See <code>METHOD.md</code> for the scope of the bound.</p>
+    </footer>
   </main>
 </body>
 </html>

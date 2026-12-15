@@ -103,6 +103,8 @@ def run_benchmark():
             name: {
                 "expected_guess_probability": float(metrics["expected"]),
                 "worst_guess_probability": float(metrics["worst"]),
+                "expected_guess_fraction": str(metrics["expected"]),
+                "worst_guess_fraction": str(metrics["worst"]),
                 "expected_gain": float(metrics["expected"] / max(PRIOR)),
                 "worst_gain": float(metrics["worst"] / max(PRIOR)),
             }

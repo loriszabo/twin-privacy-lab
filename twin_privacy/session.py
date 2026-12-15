@@ -69,6 +69,7 @@ class Session:
             "value": report_label(key, report_value(self.example, key)),
             "expected_gain": float(expected / PRIOR_GAIN),
             "worst_gain": float(worst / PRIOR_GAIN),
+            "worst_guess_fraction": str(worst),
             "error_minutes": float(mean_absolute_error(self.rows, key)),
             "allowed": worst <= self.cap * PRIOR_GAIN,
             "shared": any(receipt["entry"]["action"] == key for receipt in self.receipts),
